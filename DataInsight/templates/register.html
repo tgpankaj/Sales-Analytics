@@ -1,0 +1,265 @@
+{% extends "base.html" %}
+
+{% block title %}Register - {{ app_name }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .auth-container {
+        max-width: 420px;
+        margin: 40px auto;
+        padding: 0 20px;
+    }
+    .auth-card {
+        background: white;
+        border-radius: 20px;
+        padding: 40px;
+        box-shadow: 0 10px 40px rgba(0,0,0,0.08);
+        border: 1px solid #e2e8f0;
+    }
+    .auth-card .logo {
+        text-align: center;
+        margin-bottom: 30px;
+    }
+    .auth-card .logo i {
+        font-size: 48px;
+        color: #3b82f6;
+    }
+    .auth-card .logo h2 {
+        font-size: 24px;
+        color: #0f172a;
+        margin-top: 8px;
+    }
+    .auth-card .logo p {
+        color: #64748b;
+        font-size: 14px;
+    }
+    .auth-card .form-group {
+        margin-bottom: 18px;
+    }
+    .auth-card label {
+        display: block;
+        font-size: 14px;
+        font-weight: 500;
+        color: #475569;
+        margin-bottom: 6px;
+    }
+    .auth-card input[type="text"],
+    .auth-card input[type="email"],
+    .auth-card input[type="password"] {
+        width: 100%;
+        padding: 12px 16px;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        font-size: 15px;
+        transition: all 0.3s ease;
+    }
+    .auth-card input:focus {
+        outline: none;
+        border-color: #3b82f6;
+        box-shadow: 0 0 0 3px rgba(59,130,246,0.1);
+    }
+    .auth-card .btn-register {
+        width: 100%;
+        padding: 14px;
+        background: #10b981;
+        color: white;
+        border: none;
+        border-radius: 10px;
+        font-size: 16px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s ease;
+    }
+    .auth-card .btn-register:hover {
+        background: #059669;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(16,185,129,0.3);
+    }
+    .auth-card .btn-register:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+        transform: none;
+    }
+    .auth-card .auth-link {
+        text-align: center;
+        margin-top: 20px;
+        font-size: 14px;
+        color: #64748b;
+    }
+    .auth-card .auth-link a {
+        color: #3b82f6;
+        font-weight: 500;
+        text-decoration: none;
+    }
+    .auth-card .auth-link a:hover {
+        text-decoration: underline;
+    }
+    .auth-card .error-message {
+        padding: 10px 14px;
+        background: #fee2e2;
+        color: #dc2626;
+        border-radius: 8px;
+        font-size: 14px;
+        margin-bottom: 16px;
+        display: none;
+    }
+    .auth-card .error-message.show {
+        display: block;
+    }
+    .auth-card .success-message {
+        padding: 10px 14px;
+        background: #dcfce7;
+        color: #16a34a;
+        border-radius: 8px;
+        font-size: 14px;
+        margin-bottom: 16px;
+        display: none;
+    }
+    .auth-card .success-message.show {
+        display: block;
+    }
+    .password-requirements {
+        font-size: 12px;
+        color: #94a3b8;
+        margin-top: 4px;
+    }
+    .password-requirements ul {
+        margin: 4px 0 0 16px;
+        padding: 0;
+    }
+    .password-requirements ul li {
+        list-style: disc;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+    <div class="auth-card">
+        <div class="logo">
+            <i class="fas fa-chart-line"></i>
+            <h2>{{ app_name }}</h2>
+            <p>Create your account</p>
+        </div>
+        
+        <div id="messageContainer">
+            <div class="error-message" id="errorMessage">
+                <i class="fas fa-exclamation-circle"></i> <span id="errorText">Error</span>
+            </div>
+            <div class="success-message" id="successMessage">
+                <i class="fas fa-check-circle"></i> <span id="successText">Success!</span>
+            </div>
+        </div>
+        
+        <form id="registerForm">
+            <div class="form-group">
+                <label for="username">Username</label>
+                <input type="text" id="username" name="username" placeholder="Choose a username" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="email">Email</label>
+                <input type="email" id="email" name="email" placeholder="Enter your email" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="full_name">Full Name (Optional)</label>
+                <input type="text" id="full_name" name="full_name" placeholder="Enter your full name">
+            </div>
+            
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password" placeholder="Create a password" required>
+                <div class="password-requirements">
+                    <ul>
+                        <li>At least 8 characters</li>
+                        <li>At least one uppercase letter</li>
+                        <li>At least one lowercase letter</li>
+                        <li>At least one number</li>
+                    </ul>
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label for="confirm_password">Confirm Password</label>
+                <input type="password" id="confirm_password" name="confirm_password" placeholder="Confirm your password" required>
+            </div>
+            
+            <button type="submit" class="btn-register" id="registerBtn">
+                <i class="fas fa-user-plus"></i> Create Account
+            </button>
+        </form>
+        
+        <div class="auth-link">
+            Already have an account? <a href="{{ url_for('login') }}">Sign In</a>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('registerForm');
+    const errorMsg = document.getElementById('errorMessage');
+    const errorText = document.getElementById('errorText');
+    const successMsg = document.getElementById('successMessage');
+    const successText = document.getElementById('successText');
+    const registerBtn = document.getElementById('registerBtn');
+    
+    form.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const username = document.getElementById('username').value;
+        const email = document.getElementById('email').value;
+        const full_name = document.getElementById('full_name').value;
+        const password = document.getElementById('password').value;
+        const confirm_password = document.getElementById('confirm_password').value;
+        
+        // Hide previous messages
+        errorMsg.classList.remove('show');
+        successMsg.classList.remove('show');
+        
+        // Validate password match
+        if (password !== confirm_password) {
+            errorText.textContent = 'Passwords do not match!';
+            errorMsg.classList.add('show');
+            return;
+        }
+        
+        // Show loading
+        registerBtn.disabled = true;
+        registerBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Creating account...';
+        
+        try {
+            const response = await fetch('/api/register', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ username, email, full_name, password })
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                successText.textContent = data.message || 'Account created successfully!';
+                successMsg.classList.add('show');
+                
+                setTimeout(() => {
+                    window.location.href = data.redirect || '/login';
+                }, 1500);
+            } else {
+                errorText.textContent = data.error || 'Registration failed';
+                errorMsg.classList.add('show');
+                registerBtn.disabled = false;
+                registerBtn.innerHTML = '<i class="fas fa-user-plus"></i> Create Account';
+            }
+        } catch (error) {
+            errorText.textContent = 'Network error. Please try again.';
+            errorMsg.classList.add('show');
+            registerBtn.disabled = false;
+            registerBtn.innerHTML = '<i class="fas fa-user-plus"></i> Create Account';
+        }
+    });
+});
+</script>
+{% endblock %}

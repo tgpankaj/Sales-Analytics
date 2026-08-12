@@ -1,0 +1,643 @@
+{% extends "base.html" %}
+
+{% block title %}Charts - {{ app_name }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .charts-container {
+        max-width: 1400px;
+        margin: 30px auto;
+        padding: 0 20px;
+    }
+    
+    .charts-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        margin-bottom: 30px;
+    }
+    
+    .charts-header h1 {
+        font-size: 28px;
+        color: #0f172a;
+    }
+    
+    .chart-builder {
+        background: white;
+        border-radius: 16px;
+        padding: 24px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        margin-bottom: 30px;
+        border: 1px solid #e2e8f0;
+    }
+    
+    .chart-builder h3 {
+        font-size: 18px;
+        color: #0f172a;
+        margin-bottom: 16px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    
+    .chart-builder h3 i {
+        color: #3b82f6;
+    }
+    
+    .builder-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 16px;
+        margin-bottom: 16px;
+    }
+    
+    .builder-grid .form-group {
+        display: flex;
+        flex-direction: column;
+    }
+    
+    .builder-grid label {
+        font-size: 13px;
+        font-weight: 500;
+        color: #475569;
+        margin-bottom: 4px;
+    }
+    
+    .builder-grid select,
+    .builder-grid input {
+        padding: 8px 12px;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        font-size: 14px;
+        transition: border-color 0.3s ease;
+    }
+    
+    .builder-grid select:focus,
+    .builder-grid input:focus {
+        outline: none;
+        border-color: #3b82f6;
+        box-shadow: 0 0 0 3px rgba(59,130,246,0.1);
+    }
+    
+    .btn-create-chart {
+        padding: 10px 24px;
+        background: #3b82f6;
+        color: white;
+        border: none;
+        border-radius: 8px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s ease;
+    }
+    
+    .btn-create-chart:hover {
+        background: #2563eb;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(59,130,246,0.3);
+    }
+    
+    .btn-create-chart:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+        transform: none;
+    }
+    
+    .btn-suggest {
+        padding: 10px 24px;
+        background: #10b981;
+        color: white;
+        border: none;
+        border-radius: 8px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        margin-right: 10px;
+    }
+    
+    .btn-suggest:hover {
+        background: #059669;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(16,185,129,0.3);
+    }
+    
+    .charts-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 24px;
+    }
+    
+    .chart-card {
+        background: white;
+        border-radius: 16px;
+        padding: 20px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        border: 1px solid #e2e8f0;
+        position: relative;
+    }
+    
+    .chart-card .chart-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 12px;
+    }
+    
+    .chart-card .chart-title {
+        font-size: 16px;
+        font-weight: 600;
+        color: #0f172a;
+        margin: 0;
+    }
+    
+    .chart-card .chart-actions {
+        display: flex;
+        gap: 8px;
+    }
+    
+    .chart-card .chart-actions button {
+        padding: 4px 10px;
+        background: #f1f5f9;
+        border: none;
+        border-radius: 6px;
+        font-size: 12px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        color: #475569;
+    }
+    
+    .chart-card .chart-actions button:hover {
+        background: #e2e8f0;
+        color: #0f172a;
+    }
+    
+    .chart-card .chart-actions button.download-btn {
+        color: #3b82f6;
+    }
+    
+    .chart-card .chart-actions button.download-btn:hover {
+        background: #dbeafe;
+    }
+    
+    .chart-card .chart-actions button.delete-btn {
+        color: #ef4444;
+    }
+    
+    .chart-card .chart-actions button.delete-btn:hover {
+        background: #fee2e2;
+    }
+    
+    .chart-container {
+        width: 100%;
+        height: 400px;
+    }
+    
+    .chart-container .loading {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+        color: #94a3b8;
+    }
+    
+    .chart-container .loading i {
+        font-size: 32px;
+        margin-right: 12px;
+        animation: spin 1s linear infinite;
+    }
+    
+    @keyframes spin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+    }
+    
+    .suggestions-section {
+        margin-top: 30px;
+    }
+    
+    .suggestions-section h3 {
+        font-size: 18px;
+        color: #0f172a;
+        margin-bottom: 16px;
+    }
+    
+    .suggestion-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+    
+    .suggestion-chip {
+        padding: 8px 16px;
+        background: #f1f5f9;
+        border-radius: 20px;
+        font-size: 13px;
+        color: #475569;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        border: 1px solid transparent;
+    }
+    
+    .suggestion-chip:hover {
+        background: #dbeafe;
+        color: #3b82f6;
+        border-color: #3b82f6;
+        transform: translateY(-2px);
+    }
+    
+    .no-charts {
+        text-align: center;
+        padding: 60px 20px;
+        grid-column: 1 / -1;
+        color: #94a3b8;
+    }
+    
+    .no-charts i {
+        font-size: 64px;
+        margin-bottom: 16px;
+        display: block;
+    }
+    
+    .no-charts h3 {
+        color: #475569;
+        margin-bottom: 8px;
+    }
+    
+    @media (max-width: 992px) {
+        .charts-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+    
+    @media (max-width: 768px) {
+        .builder-grid {
+            grid-template-columns: 1fr 1fr;
+        }
+    }
+    
+    @media (max-width: 480px) {
+        .builder-grid {
+            grid-template-columns: 1fr;
+        }
+        
+        .charts-header {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 12px;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="charts-container">
+    <div class="charts-header">
+        <h1><i class="fas fa-chart-bar" style="color: #3b82f6;"></i> Charts & Visualizations</h1>
+        <div>
+            <button class="btn-suggest" onclick="loadSuggestions()">
+                <i class="fas fa-lightbulb"></i> Auto-Suggest
+            </button>
+            <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">
+                <i class="fas fa-arrow-left"></i> Back
+            </a>
+        </div>
+    </div>
+    
+    <!-- Chart Builder -->
+    <div class="chart-builder">
+        <h3><i class="fas fa-wand-magic-sparkles"></i> Create Chart</h3>
+        <div class="builder-grid">
+            <div class="form-group">
+                <label for="chartType">Chart Type</label>
+                <select id="chartType">
+                    <option value="bar">Bar Chart</option>
+                    <option value="line">Line Chart</option>
+                    <option value="pie">Pie Chart</option>
+                    <option value="histogram">Histogram</option>
+                    <option value="scatter">Scatter Plot</option>
+                    <option value="box">Box Plot</option>
+                    <option value="violin">Violin Plot</option>
+                    <option value="heatmap">Heatmap</option>
+                    <option value="area">Area Chart</option>
+                    <option value="bubble">Bubble Chart</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="chartX">X-Axis / Category</label>
+                <select id="chartX">
+                    <option value="">Select column...</option>
+                    {% if file_data and file_data.file_info.column_names %}
+                        {% for col in file_data.file_info.column_names %}
+                            <option value="{{ col }}">{{ col }}</option>
+                        {% endfor %}
+                    {% endif %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="chartY">Y-Axis / Value</label>
+                <select id="chartY">
+                    <option value="">Select column...</option>
+                    {% if file_data and file_data.file_info.column_names %}
+                        {% for col in file_data.file_info.column_names %}
+                            <option value="{{ col }}">{{ col }}</option>
+                        {% endfor %}
+                    {% endif %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="chartColor">Color / Group</label>
+                <select id="chartColor">
+                    <option value="">None</option>
+                    {% if file_data and file_data.file_info.column_names %}
+                        {% for col in file_data.file_info.column_names %}
+                            <option value="{{ col }}">{{ col }}</option>
+                        {% endfor %}
+                    {% endif %}
+                </select>
+            </div>
+            <div class="form-group" id="sizeGroup" style="display: none;">
+                <label for="chartSize">Size (Bubble)</label>
+                <select id="chartSize">
+                    <option value="">None</option>
+                    {% if file_data and file_data.file_info.column_names %}
+                        {% for col in file_data.file_info.column_names %}
+                            <option value="{{ col }}">{{ col }}</option>
+                        {% endfor %}
+                    {% endif %}
+                </select>
+            </div>
+            <div class="form-group" style="justify-content: flex-end;">
+                <button class="btn-create-chart" onclick="createChart()">
+                    <i class="fas fa-plus"></i> Create Chart
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Suggestions -->
+    <div class="suggestions-section" id="suggestionsSection" style="display: none;">
+        <h3><i class="fas fa-lightbulb"></i> Suggested Charts</h3>
+        <div class="suggestion-chips" id="suggestionChips"></div>
+    </div>
+    
+    <!-- Charts Grid -->
+    <div class="charts-grid" id="chartsGrid">
+        <div class="no-charts" id="noCharts">
+            <i class="fas fa-chart-pie"></i>
+            <h3>No Charts Yet</h3>
+            <p>Create your first chart using the builder above or try auto-suggest!</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    let chartCounter = 0;
+    let charts = {};
+    
+    // Toggle size field for bubble chart
+    document.getElementById('chartType').addEventListener('change', function() {
+        const sizeGroup = document.getElementById('sizeGroup');
+        if (this.value === 'bubble') {
+            sizeGroup.style.display = 'block';
+        } else {
+            sizeGroup.style.display = 'none';
+        }
+    });
+    
+    async function createChart() {
+        const chartType = document.getElementById('chartType').value;
+        const xColumn = document.getElementById('chartX').value;
+        const yColumn = document.getElementById('chartY').value;
+        const colorColumn = document.getElementById('chartColor').value;
+        const sizeColumn = document.getElementById('chartSize').value;
+        
+        if (!xColumn && chartType !== 'heatmap' && chartType !== 'histogram') {
+            alert('Please select at least one column');
+            return;
+        }
+        
+        if (chartType === 'histogram' && !xColumn) {
+            alert('Please select a column for histogram');
+            return;
+        }
+        
+        if ((chartType === 'scatter' || chartType === 'bubble') && (!xColumn || !yColumn)) {
+            alert('Please select both X and Y columns');
+            return;
+        }
+        
+        const data = {
+            chart_type: chartType,
+            x_column: xColumn,
+            y_column: yColumn,
+            color_column: colorColumn,
+            size_column: sizeColumn
+        };
+        
+        try {
+            const response = await fetch('/api/create_chart', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(data)
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                const chartId = 'chart_' + (++chartCounter);
+                addChart(chartId, result.chart, result.title, result.chart_type);
+            } else {
+                alert('Error: ' + result.error);
+            }
+        } catch (error) {
+            alert('Network error: ' + error.message);
+        }
+    }
+    
+    function addChart(chartId, chartJSON, title, chartType) {
+        const grid = document.getElementById('chartsGrid');
+        const noCharts = document.getElementById('noCharts');
+        if (noCharts) noCharts.remove();
+        
+        const card = document.createElement('div');
+        card.className = 'chart-card';
+        card.id = 'card_' + chartId;
+        
+        const iconMap = {
+            'bar': 'fa-chart-bar',
+            'line': 'fa-chart-line',
+            'pie': 'fa-chart-pie',
+            'histogram': 'fa-chart-bar',
+            'scatter': 'fa-circle',
+            'box': 'fa-box',
+            'violin': 'fa-chart-area',
+            'heatmap': 'fa-table',
+            'area': 'fa-chart-area',
+            'bubble': 'fa-circle'
+        };
+        
+        card.innerHTML = `
+            <div class="chart-header">
+                <div class="chart-title">
+                    <i class="fas ${iconMap[chartType] || 'fa-chart-simple'}" style="color: #3b82f6;"></i>
+                    ${title}
+                </div>
+                <div class="chart-actions">
+                    <button class="download-btn" onclick="downloadChart('${chartId}')" title="Download as PNG">
+                        <i class="fas fa-download"></i>
+                    </button>
+                    <button class="delete-btn" onclick="deleteChart('${chartId}')" title="Delete chart">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="chart-container" id="${chartId}">
+                <div class="loading"><i class="fas fa-spinner"></i> Loading chart...</div>
+            </div>
+        `;
+        
+        grid.prepend(card);
+        
+        // Render chart
+        setTimeout(() => {
+            renderChart(chartId, chartJSON);
+        }, 100);
+    }
+    
+    function renderChart(chartId, chartJSON) {
+        const container = document.getElementById(chartId);
+        if (!container) return;
+        
+        try {
+            const data = JSON.parse(chartJSON);
+            Plotly.newPlot(container, data.data, data.layout, {responsive: true});
+        } catch (error) {
+            container.innerHTML = '<div style="color: #ef4444; text-align: center; padding: 40px;"><i class="fas fa-exclamation-triangle"></i> Error loading chart</div>';
+        }
+    }
+    
+    async function downloadChart(chartId) {
+        const container = document.getElementById(chartId);
+        if (!container) return;
+        
+        try {
+            const image = await Plotly.toImage(container, {format: 'png', width: 800, height: 500});
+            const link = document.createElement('a');
+            link.href = image;
+            link.download = `chart_${chartId}.png`;
+            link.click();
+        } catch (error) {
+            alert('Error downloading chart: ' + error.message);
+        }
+    }
+    
+    function deleteChart(chartId) {
+        if (!confirm('Delete this chart?')) return;
+        
+        const card = document.getElementById('card_' + chartId);
+        if (card) card.remove();
+        
+        const grid = document.getElementById('chartsGrid');
+        if (grid.children.length === 0) {
+            grid.innerHTML = `
+                <div class="no-charts" id="noCharts">
+                    <i class="fas fa-chart-pie"></i>
+                    <h3>No Charts Yet</h3>
+                    <p>Create your first chart using the builder above or try auto-suggest!</p>
+                </div>
+            `;
+        }
+    }
+    
+    async function loadSuggestions() {
+        try {
+            const response = await fetch('/api/suggest_charts');
+            const result = await response.json();
+            
+            if (result.success && result.suggestions.length > 0) {
+                const section = document.getElementById('suggestionsSection');
+                section.style.display = 'block';
+                
+                const chips = document.getElementById('suggestionChips');
+                chips.innerHTML = '';
+                
+                result.suggestions.forEach((suggestion, index) => {
+                    const chip = document.createElement('span');
+                    chip.className = 'suggestion-chip';
+                    chip.textContent = suggestion.title;
+                    chip.onclick = () => createSuggestedChart(suggestion);
+                    chips.appendChild(chip);
+                });
+                
+                // Auto-create first suggestion
+                if (result.suggestions.length > 0) {
+                    createSuggestedChart(result.suggestions[0]);
+                }
+            } else {
+                alert('No chart suggestions available. Try creating a custom chart.');
+            }
+        } catch (error) {
+            alert('Error loading suggestions: ' + error.message);
+        }
+    }
+    
+    async function createSuggestedChart(suggestion) {
+        const data = {
+            chart_type: suggestion.type,
+            x_column: suggestion.x_column || '',
+            y_column: suggestion.y_column || '',
+            color_column: suggestion.color_column || '',
+            size_column: suggestion.size_column || '',
+            column: suggestion.column || '',
+            title: suggestion.title
+        };
+        
+        try {
+            const response = await fetch('/api/create_chart', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(data)
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                const chartId = 'chart_' + (++chartCounter);
+                addChart(chartId, result.chart, result.title, result.chart_type);
+            } else {
+                alert('Error: ' + result.error);
+            }
+        } catch (error) {
+            alert('Network error: ' + error.message);
+        }
+    }
+    
+    // Load Plotly library
+    function loadPlotly() {
+        return new Promise((resolve, reject) => {
+            if (typeof Plotly !== 'undefined') {
+                resolve();
+                return;
+            }
+            const script = document.createElement('script');
+            script.src = 'https://cdn.plot.ly/plotly-2.27.0.min.js';
+            script.onload = resolve;
+            script.onerror = reject;
+            document.head.appendChild(script);
+        });
+    }
+    
+    // Initialize
+    document.addEventListener('DOMContentLoaded', function() {
+        loadPlotly().then(() => {
+            console.log('Plotly loaded successfully');
+        }).catch((error) => {
+            console.error('Error loading Plotly:', error);
+        });
+    });
+</script>
+{% endblock %}

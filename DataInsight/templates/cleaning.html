@@ -1,0 +1,451 @@
+{% extends "base.html" %}
+
+{% block title %}Data Cleaning - {{ app_name }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .cleaning-container {
+        max-width: 1200px;
+        margin: 30px auto;
+        padding: 0 20px;
+    }
+    
+    .cleaning-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        margin-bottom: 30px;
+    }
+    
+    .cleaning-header h1 {
+        font-size: 28px;
+        color: #0f172a;
+    }
+    
+    .cleaning-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 24px;
+    }
+    
+    .cleaning-card {
+        background: white;
+        border-radius: 16px;
+        padding: 24px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        border: 1px solid #e2e8f0;
+    }
+    
+    .cleaning-card h3 {
+        font-size: 18px;
+        color: #0f172a;
+        margin-bottom: 16px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    
+    .cleaning-card h3 i {
+        color: #3b82f6;
+    }
+    
+    .cleaning-card .option-group {
+        margin-bottom: 16px;
+    }
+    
+    .cleaning-card label {
+        display: block;
+        font-size: 14px;
+        font-weight: 500;
+        color: #475569;
+        margin-bottom: 6px;
+    }
+    
+    .cleaning-card select,
+    .cleaning-card input[type="text"],
+    .cleaning-card input[type="number"] {
+        width: 100%;
+        padding: 10px 14px;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        font-size: 14px;
+        transition: border-color 0.3s ease;
+    }
+    
+    .cleaning-card select:focus,
+    .cleaning-card input:focus {
+        outline: none;
+        border-color: #3b82f6;
+        box-shadow: 0 0 0 3px rgba(59,130,246,0.1);
+    }
+    
+    .cleaning-card .btn-apply {
+        padding: 10px 24px;
+        background: #3b82f6;
+        color: white;
+        border: none;
+        border-radius: 8px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        width: 100%;
+    }
+    
+    .cleaning-card .btn-apply:hover {
+        background: #2563eb;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(59,130,246,0.3);
+    }
+    
+    .cleaning-card .btn-apply:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+        transform: none;
+    }
+    
+    .cleaning-card .btn-reset {
+        padding: 10px 24px;
+        background: #ef4444;
+        color: white;
+        border: none;
+        border-radius: 8px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        width: 100%;
+        margin-top: 8px;
+    }
+    
+    .cleaning-card .btn-reset:hover {
+        background: #dc2626;
+    }
+    
+    .cleaning-summary {
+        grid-column: 1 / -1;
+        background: #f8fafc;
+        border-radius: 16px;
+        padding: 24px;
+        border: 1px solid #e2e8f0;
+    }
+    
+    .cleaning-summary h3 {
+        font-size: 18px;
+        color: #0f172a;
+        margin-bottom: 16px;
+    }
+    
+    .summary-stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 16px;
+    }
+    
+    .summary-stat {
+        text-align: center;
+        padding: 12px;
+        background: white;
+        border-radius: 8px;
+    }
+    
+    .summary-stat .value {
+        font-size: 24px;
+        font-weight: 700;
+        color: #0f172a;
+    }
+    
+    .summary-stat .label {
+        font-size: 12px;
+        color: #94a3b8;
+        margin-top: 4px;
+    }
+    
+    .success-message {
+        padding: 12px 16px;
+        background: #dcfce7;
+        color: #16a34a;
+        border-radius: 8px;
+        margin-bottom: 12px;
+        display: none;
+    }
+    
+    .success-message.show {
+        display: block;
+    }
+    
+    .error-message {
+        padding: 12px 16px;
+        background: #fee2e2;
+        color: #dc2626;
+        border-radius: 8px;
+        margin-bottom: 12px;
+        display: none;
+    }
+    
+    .error-message.show {
+        display: block;
+    }
+    
+    @media (max-width: 768px) {
+        .cleaning-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="cleaning-container">
+    <div class="cleaning-header">
+        <h1><i class="fas fa-broom"></i> Data Cleaning</h1>
+        <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left"></i> Back to Dashboard
+        </a>
+    </div>
+    
+    <div id="messageContainer">
+        <div class="success-message" id="successMessage">
+            <i class="fas fa-check-circle"></i> <span id="successText">Operation completed successfully!</span>
+        </div>
+        <div class="error-message" id="errorMessage">
+            <i class="fas fa-exclamation-circle"></i> <span id="errorText">An error occurred.</span>
+        </div>
+    </div>
+    
+    <div class="cleaning-grid">
+        <!-- Card 1: Remove Duplicates -->
+        <div class="cleaning-card">
+            <h3><i class="fas fa-copy"></i> Remove Duplicates</h3>
+            <p style="color: #64748b; font-size: 14px; margin-bottom: 16px;">
+                Remove duplicate rows from your dataset.
+            </p>
+            <button class="btn-apply" onclick="removeDuplicates()">
+                <i class="fas fa-trash"></i> Remove Duplicates
+            </button>
+        </div>
+        
+        <!-- Card 2: Handle Missing Values -->
+        <div class="cleaning-card">
+            <h3><i class="fas fa-exclamation-triangle"></i> Handle Missing Values</h3>
+            <div class="option-group">
+                <label for="missingStrategy">Strategy</label>
+                <select id="missingStrategy">
+                    <option value="drop">Drop rows with missing values</option>
+                    <option value="drop_columns">Drop columns with missing values</option>
+                    <option value="mean">Fill with mean (numeric only)</option>
+                    <option value="median">Fill with median (numeric only)</option>
+                    <option value="mode">Fill with mode</option>
+                    <option value="fill">Fill with custom value</option>
+                    <option value="forward">Forward fill</option>
+                    <option value="backward">Backward fill</option>
+                </select>
+            </div>
+            <div class="option-group" id="fillValueGroup" style="display: none;">
+                <label for="fillValue">Fill Value</label>
+                <input type="text" id="fillValue" placeholder="Enter value to fill (e.g., 0, 'Unknown')">
+            </div>
+            <button class="btn-apply" onclick="handleMissing()">
+                <i class="fas fa-wand-magic-sparkles"></i> Apply
+            </button>
+        </div>
+        
+        <!-- Card 3: Remove Outliers -->
+        <div class="cleaning-card">
+            <h3><i class="fas fa-chart-line"></i> Remove Outliers</h3>
+            <div class="option-group">
+                <label for="outlierColumn">Select Column</label>
+                <select id="outlierColumn">
+                    <option value="">Select a numeric column...</option>
+                    {% if file_data and file_data.file_info.column_names %}
+                        {% for col in file_data.file_info.column_names %}
+                            <option value="{{ col }}">{{ col }}</option>
+                        {% endfor %}
+                    {% endif %}
+                </select>
+            </div>
+            <div class="option-group">
+                <label for="outlierMethod">Method</label>
+                <select id="outlierMethod">
+                    <option value="iqr">IQR (Interquartile Range)</option>
+                    <option value="zscore">Z-Score</option>
+                </select>
+            </div>
+            <div class="option-group">
+                <label for="outlierThreshold">Threshold</label>
+                <input type="number" id="outlierThreshold" value="1.5" step="0.1">
+            </div>
+            <button class="btn-apply" onclick="removeOutliers()">
+                <i class="fas fa-filter"></i> Remove Outliers
+            </button>
+        </div>
+        
+        <!-- Card 4: Clean Column Names -->
+        <div class="cleaning-card">
+            <h3><i class="fas fa-tag"></i> Clean Column Names</h3>
+            <p style="color: #64748b; font-size: 14px; margin-bottom: 16px;">
+                Remove spaces, special characters, and convert to lowercase.
+            </p>
+            <button class="btn-apply" onclick="cleanColumns()">
+                <i class="fas fa-magic"></i> Clean Names
+            </button>
+        </div>
+        
+        <!-- Summary Card -->
+        <div class="cleaning-summary">
+            <h3><i class="fas fa-chart-pie"></i> Cleaning Summary</h3>
+            <div class="summary-stats" id="summaryStats">
+                <div class="summary-stat">
+                    <div class="value" id="statRows">{{ file_data.file_info.rows if file_data else 0 }}</div>
+                    <div class="label">Rows</div>
+                </div>
+                <div class="summary-stat">
+                    <div class="value" id="statColumns">{{ file_data.file_info.columns if file_data else 0 }}</div>
+                    <div class="label">Columns</div>
+                </div>
+                <div class="summary-stat">
+                    <div class="value" id="statMissing">{{ file_data.file_info.missing_values.values()|sum if file_data else 0 }}</div>
+                    <div class="label">Missing Values</div>
+                </div>
+                <div class="summary-stat">
+                    <div class="value" id="statDuplicates">{{ file_data.file_info.duplicate_rows if file_data else 0 }}</div>
+                    <div class="label">Duplicates</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Show/hide fill value field based on strategy
+    document.getElementById('missingStrategy').addEventListener('change', function() {
+        const fillGroup = document.getElementById('fillValueGroup');
+        if (this.value === 'fill') {
+            fillGroup.style.display = 'block';
+        } else {
+            fillGroup.style.display = 'none';
+        }
+    });
+    
+    function showMessage(type, text) {
+        const successMsg = document.getElementById('successMessage');
+        const errorMsg = document.getElementById('errorMessage');
+        
+        if (type === 'success') {
+            document.getElementById('successText').textContent = text;
+            successMsg.classList.add('show');
+            errorMsg.classList.remove('show');
+            setTimeout(() => successMsg.classList.remove('show'), 5000);
+        } else {
+            document.getElementById('errorText').textContent = text;
+            errorMsg.classList.add('show');
+            successMsg.classList.remove('show');
+            setTimeout(() => errorMsg.classList.remove('show'), 5000);
+        }
+    }
+    
+    function updateSummary(data) {
+        if (data.file_info) {
+            document.getElementById('statRows').textContent = data.file_info.rows;
+            document.getElementById('statColumns').textContent = data.file_info.columns;
+            const missing = Object.values(data.file_info.missing_values).reduce((a, b) => a + b, 0);
+            document.getElementById('statMissing').textContent = missing;
+            document.getElementById('statDuplicates').textContent = data.file_info.duplicate_rows;
+        }
+    }
+    
+    async function removeDuplicates() {
+        try {
+            const response = await fetch('/api/remove_duplicates', {
+                method: 'POST'
+            });
+            const data = await response.json();
+            if (data.success) {
+                showMessage('success', `Removed ${data.removed} duplicate rows!`);
+                updateSummary(data);
+            } else {
+                showMessage('error', data.error || 'Failed to remove duplicates');
+            }
+        } catch (error) {
+            showMessage('error', 'Network error: ' + error.message);
+        }
+    }
+    
+    async function handleMissing() {
+        const strategy = document.getElementById('missingStrategy').value;
+        const fillValue = document.getElementById('fillValue').value;
+        
+        try {
+            const response = await fetch('/api/handle_missing', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    strategy: strategy,
+                    fill_value: fillValue
+                })
+            });
+            const data = await response.json();
+            if (data.success) {
+                showMessage('success', `Fixed ${data.fixed} missing values!`);
+                updateSummary(data);
+            } else {
+                showMessage('error', data.error || 'Failed to handle missing values');
+            }
+        } catch (error) {
+            showMessage('error', 'Network error: ' + error.message);
+        }
+    }
+    
+    async function removeOutliers() {
+        const column = document.getElementById('outlierColumn').value;
+        const method = document.getElementById('outlierMethod').value;
+        const threshold = parseFloat(document.getElementById('outlierThreshold').value);
+        
+        if (!column) {
+            showMessage('error', 'Please select a column');
+            return;
+        }
+        
+        try {
+            const response = await fetch('/api/remove_outliers', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    column: column,
+                    method: method,
+                    threshold: threshold
+                })
+            });
+            const data = await response.json();
+            if (data.success) {
+                showMessage('success', `Removed ${data.removed} outliers from '${column}'!`);
+                updateSummary(data);
+            } else {
+                showMessage('error', data.error || 'Failed to remove outliers');
+            }
+        } catch (error) {
+            showMessage('error', 'Network error: ' + error.message);
+        }
+    }
+    
+    async function cleanColumns() {
+        try {
+            const response = await fetch('/api/clean_columns', {
+                method: 'POST'
+            });
+            const data = await response.json();
+            if (data.success) {
+                showMessage('success', `Cleaned ${data.changed} column names!`);
+                updateSummary(data);
+            } else {
+                showMessage('error', data.error || 'Failed to clean column names');
+            }
+        } catch (error) {
+            showMessage('error', 'Network error: ' + error.message);
+        }
+    }
+</script>
+{% endblock %}
