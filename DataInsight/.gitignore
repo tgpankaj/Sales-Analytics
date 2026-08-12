@@ -76,3 +76,15 @@ coverage.xml
 *.py,cover
 .hypothesis/
 .pytest_cache/
+# Flask session files
+flask_session/
+
+# Uploaded user files
+uploads/
+
+# Environment
+.env
+
+# Python cache
+__pycache__/
+*.pyc
