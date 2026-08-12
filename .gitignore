@@ -1,0 +1,16 @@
+# Flask runtime files
+flask_session/
+
+# User uploaded files
+uploads/
+
+# Environment secrets
+.env
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Virtual environment
+venv/
+.venv/
