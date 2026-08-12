@@ -960,6 +960,322 @@ def api_upload_history():
 
 
 # ============================================================
+# API - DATA CLEANING (FIXED)
+# ============================================================
+
+@app.route("/api/remove_duplicates", methods=["POST"])
+def api_remove_duplicates():
+    """Remove duplicate rows from the current dataset."""
+    print("🔵 API called: /api/remove_duplicates")
+    
+    if "current_file" not in session:
+        return jsonify(
+            {"success": False, "error": "No file uploaded. Please upload a dataset first."}
+        ), 400
+
+    try:
+        filepath = session["current_file"]["filepath"]
+        print(f"📁 File path: {filepath}")
+
+        if not os.path.exists(filepath):
+            return jsonify(
+                {"success": False, "error": f"File not found: {filepath}"}
+            ), 404
+
+        # Read the file
+        df = load_dataframe(filepath)
+
+        before = int(len(df))
+        df = df.drop_duplicates()
+        after = int(len(df))
+        removed = before - after
+
+        # Save back
+        if filepath.endswith(".csv"):
+            df.to_csv(filepath, index=False)
+        else:
+            df.to_excel(filepath, index=False)
+
+        # Update session
+        file_info = get_file_info(filepath)
+        preview_data = get_preview_data(filepath)
+        session["current_file"]["file_info"] = file_info
+        session["current_file"]["preview_data"] = preview_data
+
+        print(f"✅ Removed {removed} duplicates")
+
+        return jsonify(
+            {
+                "success": True,
+                "removed": removed,
+                "file_info": file_info,
+                "message": f"Successfully removed {removed} duplicate rows!",
+            }
+        )
+
+    except Exception as e:
+        logger.exception("Remove duplicates error: %s", e)
+        return jsonify({"success": False, "error": str(e)}), 500
+
+
+@app.route("/api/handle_missing", methods=["POST"])
+def api_handle_missing():
+    """Handle missing values using various strategies."""
+    print("🔵 API called: /api/handle_missing")
+
+    if "current_file" not in session:
+        return jsonify(
+            {"success": False, "error": "No file uploaded. Please upload a dataset first."}
+        ), 400
+
+    try:
+        data = get_json_data()
+        strategy = data.get("strategy", "drop")
+        fill_value = data.get("fill_value")
+
+        filepath = session["current_file"]["filepath"]
+
+        if not os.path.exists(filepath):
+            return jsonify(
+                {"success": False, "error": f"File not found: {filepath}"}
+            ), 404
+
+        # Read the file
+        df = load_dataframe(filepath)
+
+        before_missing = int(df.isnull().sum().sum())
+
+        # Apply strategy
+        if strategy == "drop":
+            df = df.dropna()
+        elif strategy == "drop_columns":
+            df = df.dropna(axis=1)
+        elif strategy == "mean":
+            numeric_cols = df.select_dtypes(include=[np.number]).columns
+            for col in numeric_cols:
+                if not df[col].isnull().all():
+                    df[col] = df[col].fillna(df[col].mean())
+        elif strategy == "median":
+            numeric_cols = df.select_dtypes(include=[np.number]).columns
+            for col in numeric_cols:
+                if not df[col].isnull().all():
+                    df[col] = df[col].fillna(df[col].median())
+        elif strategy == "mode":
+            for col in df.columns:
+                mode_val = df[col].mode()
+                if not mode_val.empty:
+                    df[col] = df[col].fillna(mode_val[0])
+        elif strategy == "fill":
+            if fill_value:
+                try:
+                    fill_value = float(fill_value)
+                except (ValueError, TypeError):
+                    pass  # Keep as string
+                df = df.fillna(fill_value)
+            else:
+                df = df.fillna(0)
+        elif strategy == "forward":
+            df = df.fillna(method="ffill")
+        elif strategy == "backward":
+            df = df.fillna(method="bfill")
+        else:
+            return jsonify(
+                {"success": False, "error": f"Unknown strategy: {strategy}"}
+            ), 400
+
+        after_missing = int(df.isnull().sum().sum())
+        fixed = before_missing - after_missing
+
+        # Save back
+        if filepath.endswith(".csv"):
+            df.to_csv(filepath, index=False)
+        else:
+            df.to_excel(filepath, index=False)
+
+        # Update session
+        file_info = get_file_info(filepath)
+        preview_data = get_preview_data(filepath)
+        session["current_file"]["file_info"] = file_info
+        session["current_file"]["preview_data"] = preview_data
+
+        print(f"✅ Fixed {fixed} missing values")
+
+        return jsonify(
+            {
+                "success": True,
+                "fixed": fixed,
+                "before": before_missing,
+                "after": after_missing,
+                "file_info": file_info,
+                "message": f"Successfully fixed {fixed} missing values!",
+            }
+        )
+
+    except Exception as e:
+        logger.exception("Handle missing error: %s", e)
+        return jsonify({"success": False, "error": str(e)}), 500
+
+
+@app.route("/api/remove_outliers", methods=["POST"])
+def api_remove_outliers():
+    """Remove outliers from a numeric column."""
+    print("🔵 API called: /api/remove_outliers")
+
+    if "current_file" not in session:
+        return jsonify(
+            {"success": False, "error": "No file uploaded. Please upload a dataset first."}
+        ), 400
+
+    try:
+        data = get_json_data()
+        column = data.get("column")
+        method = data.get("method", "iqr")
+        threshold = float(data.get("threshold", 1.5))
+
+        if not column:
+            return jsonify(
+                {"success": False, "error": "Column name required"}
+            ), 400
+
+        filepath = session["current_file"]["filepath"]
+
+        if not os.path.exists(filepath):
+            return jsonify(
+                {"success": False, "error": f"File not found: {filepath}"}
+            ), 404
+
+        # Read the file
+        df = load_dataframe(filepath)
+
+        if column not in df.columns:
+            return jsonify(
+                {"success": False, "error": f'Column "{column}" not found'}
+            ), 404
+
+        if not pd.api.types.is_numeric_dtype(df[column]):
+            return jsonify(
+                {"success": False, "error": f'Column "{column}" is not numeric'}
+            ), 400
+
+        before = int(len(df))
+
+        # Remove outliers
+        if method == "iqr":
+            Q1 = df[column].quantile(0.25)
+            Q3 = df[column].quantile(0.75)
+            IQR = Q3 - Q1
+            lower_bound = Q1 - threshold * IQR
+            upper_bound = Q3 + threshold * IQR
+            df = df[(df[column] >= lower_bound) & (df[column] <= upper_bound)]
+        elif method == "zscore":
+            mean = df[column].mean()
+            std = df[column].std()
+            if std == 0:
+                return jsonify(
+                    {"success": False, "error": "Column has zero standard deviation"}
+                ), 400
+            df = df[abs((df[column] - mean) / std) <= threshold]
+        else:
+            return jsonify(
+                {"success": False, "error": f"Unknown method: {method}"}
+            ), 400
+
+        after = int(len(df))
+        removed = before - after
+
+        # Save back
+        if filepath.endswith(".csv"):
+            df.to_csv(filepath, index=False)
+        else:
+            df.to_excel(filepath, index=False)
+
+        # Update session
+        file_info = get_file_info(filepath)
+        preview_data = get_preview_data(filepath)
+        session["current_file"]["file_info"] = file_info
+        session["current_file"]["preview_data"] = preview_data
+
+        print(f"✅ Removed {removed} outliers from '{column}'")
+
+        return jsonify(
+            {
+                "success": True,
+                "removed": removed,
+                "before": before,
+                "after": after,
+                "file_info": file_info,
+                "message": f'Successfully removed {removed} outliers from "{column}"!',
+            }
+        )
+
+    except Exception as e:
+        logger.exception("Remove outliers error: %s", e)
+        return jsonify({"success": False, "error": str(e)}), 500
+
+
+@app.route("/api/clean_columns", methods=["POST"])
+def api_clean_columns():
+    """Clean column names: strip, replace spaces, remove special chars, lowercase."""
+    print("🔵 API called: /api/clean_columns")
+
+    if "current_file" not in session:
+        return jsonify(
+            {"success": False, "error": "No file uploaded. Please upload a dataset first."}
+        ), 400
+
+    try:
+        filepath = session["current_file"]["filepath"]
+
+        if not os.path.exists(filepath):
+            return jsonify(
+                {"success": False, "error": f"File not found: {filepath}"}
+            ), 404
+
+        # Read the file
+        df = load_dataframe(filepath)
+
+        original = [str(col) for col in df.columns]
+
+        # Clean column names
+        df.columns = df.columns.str.strip()
+        df.columns = df.columns.str.replace(" ", "_")
+        df.columns = df.columns.str.replace(r"[^a-zA-Z0-9_]", "", regex=True)
+        df.columns = df.columns.str.lower()
+
+        new = [str(col) for col in df.columns]
+        changed = sum(1 for o, n in zip(original, new) if o != n)
+
+        # Save back
+        if filepath.endswith(".csv"):
+            df.to_csv(filepath, index=False)
+        else:
+            df.to_excel(filepath, index=False)
+
+        # Update session
+        file_info = get_file_info(filepath)
+        preview_data = get_preview_data(filepath)
+        session["current_file"]["file_info"] = file_info
+        session["current_file"]["preview_data"] = preview_data
+
+        print(f"✅ Cleaned {changed} column names")
+
+        return jsonify(
+            {
+                "success": True,
+                "changed": changed,
+                "original": original,
+                "new": new,
+                "file_info": file_info,
+                "message": f"Successfully cleaned {changed} column names!",
+            }
+        )
+
+    except Exception as e:
+        logger.exception("Clean columns error: %s", e)
+        return jsonify({"success": False, "error": str(e)}), 500
+
+
+# ============================================================
 # API - CHARTS
 # ============================================================
 
@@ -1419,4 +1735,4 @@ if __name__ == "__main__":
         port=5000,
         debug=app.config["DEBUG"],
     )
-  
+    
