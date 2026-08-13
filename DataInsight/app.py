@@ -13,6 +13,7 @@ from flask import (
     flash,
     session,
     jsonify,
+    send_file,
 )
 from flask_session import Session
 from werkzeug.utils import secure_filename
@@ -25,6 +26,20 @@ from config import config # type: ignore
 
 app = Flask(__name__)
 app.config.from_object(config["development"])
+
+# Always use normalized absolute folders. This avoids malformed Windows paths
+# and works the same way locally and on Render/Linux.
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+app.config["UPLOAD_FOLDER"] = os.path.normpath(
+    app.config["UPLOAD_FOLDER"]
+    if os.path.isabs(app.config["UPLOAD_FOLDER"])
+    else os.path.join(BASE_DIR, app.config["UPLOAD_FOLDER"])
+)
+app.config["OUTPUT_FOLDER"] = os.path.normpath(
+    app.config["OUTPUT_FOLDER"]
+    if os.path.isabs(app.config["OUTPUT_FOLDER"])
+    else os.path.join(BASE_DIR, app.config["OUTPUT_FOLDER"])
+)
 
 # Server-side sessions
 Session(app)
@@ -171,10 +186,36 @@ def get_json_data():
 
 @app.route("/")
 def index():
+    """Render the home page with only the current user's latest upload."""
+    latest_upload = None
+
+    # Only query upload history for an authenticated user.
+    # This prevents demo/test files or another user's uploads from
+    # appearing on the homepage.
+    if session.get("user_id") and SessionLocal and UploadHistory:
+        db = None
+        try:
+            db = SessionLocal()
+            latest_upload = (
+                db.query(UploadHistory)
+                .filter(
+                    UploadHistory.user_id == int(session["user_id"])
+                )
+                .order_by(UploadHistory.uploaded_at.desc())
+                .first()
+            )
+        except Exception as e:
+            logger.exception("Error loading latest upload for home page: %s", e)
+            latest_upload = None
+        finally:
+            if db:
+                db.close()
+
     return render_template(
         "index.html",
         app_name=app.config["APP_NAME"],
         version=app.config["APP_VERSION"],
+        latest_upload=latest_upload,
     )
 
 
@@ -236,7 +277,7 @@ def upload():
             session["current_file"] = {
                 "filename": unique_filename,
                 "original_name": original_filename,
-                "filepath": filepath,
+                "filepath": os.path.normpath(filepath),
                 "file_info": file_info,
                 "preview_data": preview_data,
                 "upload_time": datetime.now().isoformat(),
@@ -256,7 +297,7 @@ def upload():
                     file_type=original_filename.rsplit(".", 1)[1].lower(),
                     rows_count=file_info["rows"],
                     columns_count=file_info["columns"],
-                    filepath=filepath,
+                    filepath=os.path.normpath(filepath),
                     status="uploaded",
                     uploaded_at=datetime.utcnow(),
                 )
@@ -331,6 +372,94 @@ def preview():
             "file_info": file_data["file_info"],
             "preview_data": file_data["preview_data"],
         }
+    )
+
+
+
+@app.route("/download_current_file")
+def download_current_file():
+    """Download the current user's uploaded file safely."""
+    current_file = session.get("current_file")
+    if not current_file:
+        return jsonify({"error": "No file is currently selected."}), 404
+
+    filepath = current_file.get("filepath")
+    if not filepath:
+        return jsonify({"error": "File path is missing from the current session."}), 404
+
+    # Normalize the path and recover files saved with an old/malformed path.
+    filepath = os.path.normpath(filepath)
+
+    if not os.path.isfile(filepath):
+        # If an old session contains a bad absolute path, only use its filename
+        # inside our configured upload directory. Never trust arbitrary paths.
+        basename = os.path.basename(filepath)
+        safe_candidate = os.path.normpath(
+            os.path.join(app.config["UPLOAD_FOLDER"], basename)
+        )
+
+        upload_root = os.path.abspath(app.config["UPLOAD_FOLDER"])
+        candidate_abs = os.path.abspath(safe_candidate)
+
+        if not (
+            candidate_abs == upload_root
+            or candidate_abs.startswith(upload_root + os.sep)
+        ):
+            return jsonify({"error": "Invalid uploaded file path."}), 400
+
+        if os.path.isfile(safe_candidate):
+            filepath = safe_candidate
+        else:
+            return jsonify({
+                "error": "The uploaded file could not be found on this computer."
+            }), 404
+
+    download_name = current_file.get("original_name") or current_file.get("filename")
+
+    # If the user is logged in and this upload has a DB record, verify ownership.
+    upload_id = current_file.get("upload_id")
+    if session.get("user_id") and SessionLocal and UploadHistory:
+        db = SessionLocal()
+        try:
+            record = None
+
+            if upload_id:
+                record = (
+                    db.query(UploadHistory)
+                    .filter(
+                        UploadHistory.id == int(upload_id),
+                        UploadHistory.user_id == int(session["user_id"]),
+                    )
+                    .first()
+                )
+
+            # Fallback for older sessions that do not have upload_id.
+            if not record:
+                record = (
+                    db.query(UploadHistory)
+                    .filter(
+                        UploadHistory.user_id == int(session["user_id"]),
+                        UploadHistory.filename == current_file.get("filename"),
+                    )
+                    .first()
+                )
+
+            if not record:
+                return jsonify({
+                    "error": "You are not allowed to download this file."
+                }), 403
+
+            download_name = record.original_filename or record.filename
+        finally:
+            db.close()
+
+    if not download_name:
+        download_name = os.path.basename(filepath)
+
+    return send_file(
+        filepath,
+        as_attachment=True,
+        download_name=download_name,
     )
 
 
@@ -1735,4 +1864,3 @@ if __name__ == "__main__":
         port=5000,
         debug=app.config["DEBUG"],
     )
-    

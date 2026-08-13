@@ -548,13 +548,34 @@
                         </div>
                     </div>
                 </div>
+                {% if latest_upload %}
                 <div class="upload-preview">
+                    {% if latest_upload.file_type and 'excel' in latest_upload.file_type|lower %}
+                    <i class="fas fa-file-excel"></i>
+                    {% else %}
                     <i class="fas fa-file-csv"></i>
+                    {% endif %}
+
                     <div class="text">
-                        <strong>sales_data.csv</strong> • 2.4 MB • 10K rows
+                        <strong>{{ latest_upload.original_filename or latest_upload.filename }}</strong>
+                        <span>
+                            • {{ latest_upload.file_size_mb or 0 }} MB
+                            • {{ latest_upload.rows_count or 0 }} rows
+                        </span>
                     </div>
-                    <i class="fas fa-check-circle" style="color: #10b981; margin-left: auto;"></i>
+
+                    <i class="fas fa-check-circle"
+                       style="color: #10b981; margin-left: auto;"></i>
                 </div>
+                {% else %}
+                <div class="upload-preview">
+                    <i class="fas fa-cloud-upload-alt"></i>
+                    <div class="text">
+                        <strong>No dataset uploaded yet</strong>
+                        <span>Upload your first CSV or Excel file</span>
+                    </div>
+                </div>
+                {% endif %}
             </div>
         </div>
     </div>

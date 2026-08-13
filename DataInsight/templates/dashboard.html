@@ -201,6 +201,26 @@
         background: #f1f5f9;
         color: #475569;
     }
+
+    @media print {
+        body * { visibility: hidden !important; }
+        .print-area, .print-area * { visibility: visible !important; }
+        .print-area {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            background: white !important;
+            box-shadow: none !important;
+            border: none !important;
+            padding: 0 !important;
+        }
+        .no-print { display: none !important; }
+        .print-area table { width: 100% !important; border-collapse: collapse !important; }
+        .print-area th, .print-area td { border: 1px solid #ccc !important; padding: 6px !important; }
+        .print-area thead { display: table-header-group; }
+        @page { margin: 12mm; }
+    }
 </style>
 {% endblock %}
 
@@ -249,8 +269,11 @@
         <a href="{{ url_for('upload') }}" class="btn btn-primary">
             <i class="fas fa-upload"></i> Upload New
         </a>
-        <a href="#" class="btn btn-outline" onclick="window.print()">
-            <i class="fas fa-print"></i> Print
+        <button type="button" class="btn btn-outline no-print" onclick="window.print()">
+            <i class="fas fa-print"></i> Print File
+        </button>
+        <a href="{{ url_for('download_current_file') }}" class="btn btn-outline no-print">
+            <i class="fas fa-download"></i> Download File
         </a>
         <a href="{{ url_for('clear_session') }}" class="btn btn-danger-outline">
             <i class="fas fa-trash"></i> Clear Session
@@ -258,7 +281,7 @@
     </div>
     
     <!-- Data Preview -->
-    <div class="preview-section">
+    <div class="preview-section print-area">
         <h2><i class="fas fa-eye"></i> Data Preview</h2>
         <div class="table-responsive">
             {{ file_data.preview_data.html|safe }}
